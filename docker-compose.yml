@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/downloads:/app/downloads
+      - ./frontend:/app/frontend
+    environment:
+      - DATABASE_URL=sqlite:///./iloveDL.db
+      - DOWNLOAD_DIR=/app/downloads
+      - DEBUG=false
+    restart: unless-stopped
+

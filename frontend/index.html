@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iLoveDownload</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { colors: { accent: '#6366f1' } } }
+    }
+  </script>
+</head>
+<body class="dark bg-slate-950 text-white min-h-screen">
+
+  <!-- ===== HEADER ===== -->
+  <header class="border-b border-slate-800/60 py-4 px-6 backdrop-blur-sm sticky top-0 z-10 bg-slate-950/90">
+    <div class="max-w-3xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <i class="fas fa-download text-sm text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold gradient-text">iLoveDownload</h1>
+          <p class="text-xs text-slate-500 leading-none">1000+ platforms supported</p>
+        </div>
+      </div>
+      <div class="hidden sm:flex items-center gap-3 text-slate-500">
+        <i class="fab fa-youtube text-red-500/60 text-lg"></i>
+        <i class="fab fa-facebook text-blue-500/60 text-lg"></i>
+        <i class="fab fa-instagram text-pink-500/60 text-lg"></i>
+        <i class="fab fa-tiktok text-slate-400/60 text-lg"></i>
+        <i class="fab fa-twitter text-sky-500/60 text-lg"></i>
+        <span class="text-xs text-slate-600">+more</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== MAIN ===== -->
+  <main class="max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-5">
+
+    <!-- URL INPUT CARD -->
+    <div class="card-glass rounded-2xl p-6">
+      <label class="block text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">
+        <i class="fas fa-link mr-1.5"></i>Paste any video or audio URL
+      </label>
+
+      <div class="flex gap-2 mb-4">
+        <input
+          id="urlInput"
+          type="text"
+          placeholder="https://youtube.com/watch?v=... · facebook · tiktok · instagram · twitter..."
+          class="flex-1 input-field rounded-xl px-4 py-3 text-sm placeholder-slate-600"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button
+          id="fetchBtn"
+          onclick="fetchVideoInfo()"
+          class="btn-primary px-5 py-3 rounded-xl text-sm font-semibold flex items-center gap-2 whitespace-nowrap"
+        >
+          <i class="fas fa-search"></i>
+          <span class="hidden sm:inline">Fetch Info</span>
+        </button>
+      </div>
+
+      <!-- Platform pills -->
+      <div class="flex flex-wrap gap-1.5">
+        <span class="pill bg-red-500/8 text-red-400 border-red-500/15"><i class="fab fa-youtube mr-1"></i>YouTube</span>
+        <span class="pill bg-blue-500/8 text-blue-400 border-blue-500/15"><i class="fab fa-facebook mr-1"></i>Facebook</span>
+        <span class="pill bg-pink-500/8 text-pink-400 border-pink-500/15"><i class="fab fa-instagram mr-1"></i>Instagram</span>
+        <span class="pill bg-slate-500/8 text-slate-300 border-slate-500/15"><i class="fab fa-tiktok mr-1"></i>TikTok</span>
+        <span class="pill bg-sky-500/8 text-sky-400 border-sky-500/15"><i class="fab fa-twitter mr-1"></i>Twitter/X</span>
+        <span class="pill bg-slate-700/30 text-slate-500 border-slate-700/30">Vimeo · Reddit · SoundCloud · +1000</span>
+      </div>
+    </div>
+
+    <!-- ERROR BANNER -->
+    <div id="errorBanner" class="hidden rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 text-sm flex items-center gap-2">
+      <i class="fas fa-exclamation-circle"></i>
+      <span id="errorText">Error</span>
+    </div>
+
+    <!-- VIDEO INFO CARD (initially hidden) -->
+    <div id="videoInfoCard" class="card-glass rounded-2xl p-6 hidden">
+      <div class="flex gap-4 mb-5">
+        <img id="thumb" src="" alt="thumb"
+          class="w-28 h-20 object-cover rounded-lg bg-slate-800 flex-shrink-0 shadow" />
+        <div class="flex-1 min-w-0">
+          <h3 id="videoTitle" class="font-semibold text-white leading-snug mb-1 line-clamp-2"></h3>
+          <p id="videoMeta" class="text-xs text-slate-400"></p>
+          <span id="platformBadge"
+            class="inline-block mt-2 text-xs px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-medium">
+          </span>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <select id="formatSelect"
+          class="flex-1 input-field rounded-xl px-4 py-3 text-sm cursor-pointer">
+          <option value="">Select format…</option>
+        </select>
+        <button
+          id="downloadBtn"
+          onclick="startDownload()"
+          class="btn-gradient px-6 py-3 rounded-xl text-sm font-semibold flex items-center gap-2 whitespace-nowrap"
+        >
+          <i class="fas fa-download"></i>
+          <span>Download</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ACTIVE DOWNLOADS -->
+    <div id="activeDownloads" class="space-y-3"></div>
+
+    <!-- HISTORY CARD -->
+    <div class="card-glass rounded-2xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-widest">
+          <i class="fas fa-history mr-1.5"></i>Download History
+        </h2>
+        <div class="flex gap-3">
+          <button onclick="loadHistory()" class="text-xs text-slate-500 hover:text-slate-300 transition-colors">
+            <i class="fas fa-sync-alt mr-1"></i>Refresh
+          </button>
+          <button onclick="clearHistory()" class="text-xs text-red-500/60 hover:text-red-400 transition-colors">
+            <i class="fas fa-trash mr-1"></i>Clear All
+          </button>
+        </div>
+      </div>
+      <div id="historyList">
+        <p class="text-slate-600 text-sm text-center py-6">
+          <i class="fas fa-inbox text-2xl block mb-2 opacity-30"></i>No downloads yet
+        </p>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="text-center text-slate-700 text-xs py-8">
+    iLoveDownload · Powered by <span class="text-indigo-700">yt-dlp</span> + <span class="text-indigo-700">FastAPI</span>
+  </footer>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
+

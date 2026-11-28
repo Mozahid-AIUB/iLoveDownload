@@ -1,0 +1,18 @@
+============================
+  iLoveDownload - Sample File
+============================
+
+This is a sample text file created inside the iLoveDownload folder.
+
+Folder Purpose:
+---------------
+This folder can be used to store downloaded files, resources,
+documents, or any other content you want to keep organized.
+
+Created: 2026-11-28
+Author : Way_To_Job Project
+
+============================
+        Happy Downloading!
+============================
+
