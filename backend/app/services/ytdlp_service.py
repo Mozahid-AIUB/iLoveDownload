@@ -3,22 +3,76 @@ YTDLPService — wraps yt-dlp for info extraction and downloading.
 Supports YouTube, Facebook, TikTok, Instagram, Twitter/X, and 1000+ sites.
 """
 
+import http.cookiejar
 import os
+import re
 import tempfile
 from typing import Optional, Callable, List, Dict, Any
 
 import yt_dlp
 
+LAST_COOKIES_COUNT: int = 0
+LAST_YTDLP_ERROR: Optional[str] = None
+
+_COOKIE_ROW_RE = re.compile(
+    r"([A-Za-z0-9._-]+)\s+(TRUE|FALSE)\s+(/\S*)\s+(TRUE|FALSE)\s+(\d+)\s+([^\s]+)\s+([^\s#]+)"
+)
+
+
+def _normalize_netscape_cookies(raw: str) -> str:
+    """Repair newlines/tabs if a secret manager flattened Netscape cookies."""
+    text = raw.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\r\n", "\n")
+    rows: List[str] = []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        parts = s.split("\t") if "\t" in s else re.split(r"\s+", s, maxsplit=6)
+        if len(parts) == 7 and parts[1] in ("TRUE", "FALSE") and parts[3] in ("TRUE", "FALSE"):
+            rows.append("\t".join(parts))
+
+    if not rows:
+        for m in _COOKIE_ROW_RE.finditer(text):
+            rows.append("\t".join(m.groups()))
+
+    header = "# Netscape HTTP Cookie File\n# https://curl.haxx.se/rfc/cookie_spec.html\n\n"
+    return header + "\n".join(rows) + ("\n" if rows else "")
+
 
 def _get_cookiefile() -> Optional[str]:
     """Write YOUTUBE_COOKIES secret (Netscape format) to temp file if configured."""
+    global LAST_COOKIES_COUNT, LAST_YTDLP_ERROR
     cookies_data = os.environ.get("YOUTUBE_COOKIES", "").strip()
     if not cookies_data:
+        LAST_COOKIES_COUNT = 0
         return None
+
+    normalized = _normalize_netscape_cookies(cookies_data)
     cookie_path = os.path.join(tempfile.gettempdir(), "ilovedl_cookies.txt")
     with open(cookie_path, "w", encoding="utf-8") as f:
-        f.write(cookies_data)
+        f.write(normalized)
+
+    try:
+        jar = http.cookiejar.MozillaCookieJar(cookie_path)
+        jar.load(ignore_discard=True, ignore_expires=True)
+        LAST_COOKIES_COUNT = len(jar)
+    except Exception as exc:
+        LAST_COOKIES_COUNT = 0
+        LAST_YTDLP_ERROR = f"Cookie parse error: {exc}"
     return cookie_path
+
+
+def _base_ydl_opts() -> Dict[str, Any]:
+    opts: Dict[str, Any] = {
+        "quiet": True,
+        "no_warnings": True,
+        "js_runtimes": {"deno": {"path": None}, "node": {"path": None}},
+        "remote_components": ["ejs:github"],
+    }
+    cookiefile = _get_cookiefile()
+    if cookiefile:
+        opts["cookiefile"] = cookiefile
+    return opts
 
 
 def friendly_error_message(raw_error: str) -> str:
@@ -50,14 +104,8 @@ class YTDLPService:
 
     @staticmethod
     def get_video_info(url: str) -> Dict[str, Any]:
-        ydl_opts: Dict[str, Any] = {
-            "quiet": True,
-            "no_warnings": True,
-            "extract_flat": False,
-        }
-        cookiefile = _get_cookiefile()
-        if cookiefile:
-            ydl_opts["cookiefile"] = cookiefile
+        ydl_opts = _base_ydl_opts()
+        ydl_opts["extract_flat"] = False
 
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             return ydl.extract_info(url, download=False)
@@ -177,9 +225,14 @@ class YTDLPService:
 
         is_audio = format_id == "bestaudio"
         outtmpl = os.path.join(output_dir, f"{download_id}_%(title).80s.%(ext)s")
+        ydl_opts = _base_ydl_opts()
+        ydl_opts.update({
+            "outtmpl": outtmpl,
+            "progress_hooks": [progress_hook],
+        })
 
         if is_audio:
-            ydl_opts: Dict[str, Any] = {
+            ydl_opts.update({
                 "format": "bestaudio/best",
                 "postprocessors": [
                     {
@@ -188,22 +241,12 @@ class YTDLPService:
                         "preferredquality": "192",
                     }
                 ],
-                "outtmpl": outtmpl,
-                "progress_hooks": [progress_hook],
-                "quiet": True,
-            }
+            })
         else:
-            ydl_opts = {
+            ydl_opts.update({
                 "format": format_id,
                 "merge_output_format": "mp4",
-                "outtmpl": outtmpl,
-                "progress_hooks": [progress_hook],
-                "quiet": True,
-            }
-
-        cookiefile = _get_cookiefile()
-        if cookiefile:
-            ydl_opts["cookiefile"] = cookiefile
+            })
 
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)

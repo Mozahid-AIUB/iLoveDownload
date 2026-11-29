@@ -17,6 +17,7 @@ from app.schemas.download import (
     ProgressResponse,
     VideoInfo,
 )
+from app.services import ytdlp_service
 from app.services.ytdlp_service import YTDLPService, friendly_error_message
 from app.services import rapidapi_youtube
 from app.utils.helpers import get_platform_name
@@ -41,6 +42,7 @@ async def get_download_info(request: DownloadInfoRequest):
             formats=[FormatInfo(**f) for f in raw_formats],
         )
     except Exception as exc:
+        ytdlp_service.LAST_YTDLP_ERROR = str(exc)[:300]
         if rapidapi_youtube.is_youtube_url(request.url) and rapidapi_youtube.is_configured():
             try:
                 r_info = rapidapi_youtube.get_video_info(request.url)

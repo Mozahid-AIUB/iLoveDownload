@@ -39,6 +39,23 @@ app.include_router(history.router, prefix="/api/history")
 app.include_router(settings.router, prefix="/api/settings")
 app.include_router(stats.router, prefix="/api/stats")
 
+
+@app.get("/api/health")
+def health_check():
+    import shutil
+    import yt_dlp
+    from app.services import ytdlp_service
+
+    return {
+        "status": "ok",
+        "ytdlp_version": yt_dlp.version.__version__,
+        "has_node": bool(shutil.which("node") or shutil.which("nodejs")),
+        "has_deno": bool(shutil.which("deno")),
+        "has_cookies": bool(os.environ.get("YOUTUBE_COOKIES", "").strip()),
+        "cookies_loaded": ytdlp_service.LAST_COOKIES_COUNT,
+        "last_ytdlp_error": ytdlp_service.LAST_YTDLP_ERROR,
+    }
+
 # Serve frontend (must be last — catches all unmatched routes)
 frontend_path = Path(__file__).parent.parent.parent / "frontend"
 if frontend_path.exists():
