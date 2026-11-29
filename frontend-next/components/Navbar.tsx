@@ -22,8 +22,8 @@ export default function Navbar() {
     <header className="sticky top-0 z-50 border-b border-[#eae9e2] bg-[#fbfbfa]/90 backdrop-blur-md">
       <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
-          <div className="w-9 h-9 bg-[#111110] rounded-xl flex items-center justify-center shadow-sm text-white group-hover:bg-[#4f46e5] transition-colors">
-            <Download className="w-4 h-4" strokeWidth={2.2} />
+          <div className="w-9 h-9 bg-gradient-to-br from-[#4f46e5] to-[#2563eb] rounded-xl flex items-center justify-center shadow-md shadow-indigo-500/20 text-white group-hover:scale-105 transition-transform">
+            <Download className="w-4 h-4" strokeWidth={2.4} />
           </div>
           <div className="leading-tight">
             <span className="font-bold text-base tracking-tight text-[#111110]">
