@@ -2,19 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Users, ArrowDownToLine, Activity } from 'lucide-react'
-import { getStats, pingStats, SiteStats } from '@/lib/api'
-
-function getOrCreateClientId(): string {
-  const key = 'ilovedl_client_id'
-  let id = localStorage.getItem(key)
-  if (!id) {
-    id = typeof crypto !== 'undefined' && crypto.randomUUID
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-    localStorage.setItem(key, id)
-  }
-  return id
-}
+import { getStats, pingStats, getOrCreateClientId, SiteStats } from '@/lib/api'
 
 function isBotOrPreview(): boolean {
   if (typeof window === 'undefined') return true

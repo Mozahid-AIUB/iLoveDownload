@@ -91,6 +91,7 @@ Replaced the initial Vanilla HTML/CSS/JS `frontend/` folder with a production **
 | `DATABASE_URL` | Neon PostgreSQL connection string (`postgresql://...`) for permanent stats & history |
 | `RAPIDAPI_KEY` | RapidAPI key for automatic YouTube fallback when `yt-dlp` hits cloud IP limits |
 | `RAPIDAPI_HOST` | *(Optional)* `youtube-media-downloader.p.rapidapi.com` (default) or `ytstream-download-youtube-videos.p.rapidapi.com` |
+| `RAPIDAPI_URL_ACCESS` | *(Optional)* `normal` (default) or `blocked` — the `urlAccess` param of `youtube-media-downloader`. `proxied` is **not** accepted by that API and falls back to `normal`. |
 | `YOUTUBE_COOKIES` | *(Optional)* Netscape-format `cookies.txt` content if using cookies instead of RapidAPI |
 
 ### DNS Configuration (`ilovedownload.asf.run`)

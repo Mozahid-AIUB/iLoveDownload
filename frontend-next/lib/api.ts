@@ -1,6 +1,29 @@
 // API base — Next.js rewrites /api/* → FastAPI localhost:8000/api/*
 export const API_BASE = '/api'
 
+const CLIENT_ID_KEY = 'ilovedl_client_id'
+
+export function getOrCreateClientId(): string {
+  if (typeof window === 'undefined') return ''
+  try {
+    let id = localStorage.getItem(CLIENT_ID_KEY)
+    if (!id) {
+      id = typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+      localStorage.setItem(CLIENT_ID_KEY, id)
+    }
+    return id
+  } catch {
+    return ''
+  }
+}
+
+function clientHeaders(extra?: Record<string, string>): Record<string, string> {
+  const cid = getOrCreateClientId()
+  return cid ? { ...extra, 'X-Client-Id': cid } : { ...extra }
+}
+
 export interface FormatInfo {
   format_id: string
   format_name: string
@@ -87,7 +110,7 @@ export async function startDownload(
 ): Promise<DownloadRecord> {
   const res = await fetch(`${API_BASE}/download/start`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: clientHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ url, format_id, format_name, title, thumbnail }),
   })
   if (!res.ok) {
@@ -103,21 +126,31 @@ export async function getProgress(id: number): Promise<ProgressInfo> {
 }
 
 export async function getHistory(): Promise<DownloadRecord[]> {
-  const res = await fetch(`${API_BASE}/history`)
+  const res = await fetch(`${API_BASE}/history`, {
+    headers: clientHeaders(),
+  })
   if (!res.ok) return []
   const data = await res.json().catch(() => [])
   return Array.isArray(data) ? data : []
 }
 
 export async function deleteHistory(id: number): Promise<void> {
-  await fetch(`${API_BASE}/history/${id}`, { method: 'DELETE' })
+  await fetch(`${API_BASE}/history/${id}`, {
+    method: 'DELETE',
+    headers: clientHeaders(),
+  })
 }
 
 export async function clearHistory(): Promise<void> {
-  await fetch(`${API_BASE}/history`, { method: 'DELETE' })
+  await fetch(`${API_BASE}/history`, {
+    method: 'DELETE',
+    headers: clientHeaders(),
+  })
 }
 
 export function getFileUrl(id: number): string {
+  const cid = getOrCreateClientId()
+  const qs = cid ? `?client_id=${encodeURIComponent(cid)}` : ''
   // In production, stream files directly from Hugging Face Spaces to bypass Vercel's proxy size/timeout limits
   if (typeof window !== 'undefined') {
     const host = window.location.hostname
@@ -125,10 +158,10 @@ export function getFileUrl(id: number): string {
       const directBackend = (
         process.env.NEXT_PUBLIC_BACKEND_URL || 'https://mozahid343-ilovedownload-api.hf.space'
       ).replace(/\/$/, '')
-      return `${directBackend}/api/download/file/${id}`
+      return `${directBackend}/api/download/file/${id}${qs}`
     }
   }
-  return `${API_BASE}/download/file/${id}`
+  return `${API_BASE}/download/file/${id}${qs}`
 }
 
 export function formatDuration(seconds: number): string {

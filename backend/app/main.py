@@ -4,14 +4,33 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import inspect, text
 
 from app.api.routes import download, history, settings, stats
 from app.core.config import settings as app_settings
 from app.core.database import engine
-from app.models.download import Base
+from app.models.download import Base, Download
 
-# Create DB tables on startup
+
+def ensure_download_columns(target_engine) -> None:
+    """Safely add new columns to an existing downloads table (SQLite & PostgreSQL)."""
+    table = Download.__tablename__
+    inspector = inspect(target_engine)
+    if not inspector.has_table(table):
+        return
+    existing = {col["name"] for col in inspector.get_columns(table)}
+    with target_engine.begin() as conn:
+        if "client_id" not in existing:
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN client_id VARCHAR(64)"))
+        if "hidden" not in existing:
+            conn.execute(
+                text(f"ALTER TABLE {table} ADD COLUMN hidden BOOLEAN NOT NULL DEFAULT FALSE")
+            )
+
+
+# Create DB tables on startup and run lightweight column migrations
 Base.metadata.create_all(bind=engine)
+ensure_download_columns(engine)
 
 # Ensure downloads directory exists
 os.makedirs(app_settings.DOWNLOAD_DIR, exist_ok=True)

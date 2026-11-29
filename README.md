@@ -1,38 +1,51 @@
-# 🎬 iLoveDownload
+# iLoveDownload
 
-> Download videos & audio from YouTube, Facebook, TikTok, Instagram, Twitter + 1000 more sites.
+> Free, safe URL-to-video & MP3 downloader supporting YouTube, Facebook, TikTok, Instagram, X, and 1000+ platforms.
 
-## 🚀 Quick Start
+## Live URLs
+
+- **Web App (Vercel):** https://ilovedownload.asf.run
+- **Backend API (Hugging Face Spaces):** https://mozahid343-ilovedownload-api.hf.space
+
+## Tech Stack
+
+- **Frontend (`frontend-next/`):** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4
+- **Backend (`backend/`):** FastAPI, SQLAlchemy, yt-dlp (with optional RapidAPI fallback)
+- **Database:** SQLite (`iloveDL.db`) locally, Neon PostgreSQL in production
+
+## Run Locally
+
+### 1. Backend (`http://localhost:8000`)
 
 ```bash
-# 1. Go to backend folder
 cd backend
-
-# 2. Create virtual environment
 python -m venv venv
 venv\Scripts\activate      # Windows
 # source venv/bin/activate # Mac/Linux
-
-# 3. Install dependencies
 pip install -r requirements.txt
-
-# 4. Copy env file
-copy .env.example .env
-
-# 5. Run the server
+copy .env.example .env     # or: cp .env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
 
-Then open: **http://localhost:8000**
+### 2. Frontend (`http://localhost:3000`)
 
-## 🛠️ Tech Stack
-- **Backend:** FastAPI + yt-dlp
-- **Database:** SQLite (via SQLAlchemy)
-- **Frontend:** Vanilla HTML/CSS/JS + TailwindCSS
+Next.js rewrites `/api/*` requests to `http://localhost:8000/api/*` by default in dev:
 
-## ⚠️ Requirements
-- Python 3.10+
-- ffmpeg installed (for MP3 conversion & video merging)
-  - Windows: https://ffmpeg.org/download.html
-  - Or: `choco install ffmpeg` / `winget install ffmpeg`
+```bash
+cd frontend-next
+npm install
+npm run dev
+```
 
+Open **http://localhost:3000**.
+
+## Requirements
+
+- **Node.js** 20.9+ (for `frontend-next/`) and **Python** 3.10+ (for `backend/`)
+- **ffmpeg** installed on your system (used for MP3 conversion and HD video/audio merging)
+  - Windows: `winget install ffmpeg` or `choco install ffmpeg`
+
+## More Docs
+
+- Full deployment architecture, environment variables, and changelog: [docs/PROJECT_HANDOFF.md](docs/PROJECT_HANDOFF.md)
+- Project roadmap: [docs/MASTER.md](docs/MASTER.md)

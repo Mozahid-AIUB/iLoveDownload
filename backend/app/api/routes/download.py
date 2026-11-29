@@ -2,7 +2,9 @@ import asyncio
 import json
 import os
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -63,8 +65,14 @@ async def get_download_info(request: DownloadInfoRequest):
 #  POST /start — Start a download                                     #
 # ------------------------------------------------------------------ #
 @router.post("/start", response_model=DownloadResponse)
-async def start_download(request: DownloadStartRequest, db: Session = Depends(get_db)):
+async def start_download(
+    request: DownloadStartRequest,
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+    db: Session = Depends(get_db),
+):
+    cid = (x_client_id or "").strip()[:64] or None
     dl = Download(
+        client_id=cid,
         url=request.url,
         title=request.title,
         thumbnail=request.thumbnail,
@@ -140,10 +148,19 @@ async def websocket_progress(websocket: WebSocket, download_id: int):
 #  GET /file/{id} — Serve completed file                             #
 # ------------------------------------------------------------------ #
 @router.get("/file/{download_id}")
-async def download_file(download_id: int, db: Session = Depends(get_db)):
+async def download_file(
+    download_id: int,
+    client_id: Optional[str] = Query(default=None),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+    db: Session = Depends(get_db),
+):
     dl = db.query(Download).filter(Download.id == download_id).first()
     if not dl:
         raise HTTPException(status_code=404, detail="Download not found")
+    if dl.client_id:
+        req_cid = (x_client_id or client_id or "").strip()[:64]
+        if req_cid != dl.client_id:
+            raise HTTPException(status_code=403, detail="Access denied")
     if dl.status != "done":
         raise HTTPException(status_code=400, detail="Download not complete yet")
     if not dl.file_path or not os.path.exists(dl.file_path):

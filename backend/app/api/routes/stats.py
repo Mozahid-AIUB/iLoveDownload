@@ -38,6 +38,7 @@ def _query_counts(db: Session, now: float) -> dict:
     cutoff = now - ACTIVE_TTL_SECONDS
     live_users = db.query(Visitor).filter(Visitor.last_seen >= cutoff).count()
     total_users = db.query(Visitor).count()
+    # Includes hidden (soft-deleted) rows so clearing history preserves total_downloads
     total_downloads = db.query(Download).filter(Download.status == "done").count()
     return {
         "live_users": live_users,

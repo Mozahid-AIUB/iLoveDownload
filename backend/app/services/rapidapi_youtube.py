@@ -40,6 +40,26 @@ def is_configured() -> bool:
     return bool(os.environ.get("RAPIDAPI_KEY", "").strip())
 
 
+def _get_url_access() -> str:
+    """youtube-media-downloader only accepts 'normal' or 'blocked' (not 'proxied')."""
+    val = os.environ.get("RAPIDAPI_URL_ACCESS", "normal").strip().lower()
+    return val if val in ("normal", "blocked") else "normal"
+
+
+def _fetch_rapidapi_get(
+    endpoint: str, headers: Dict[str, str], params: Dict[str, str]
+) -> Dict[str, Any]:
+    with httpx.Client(timeout=20.0) as client:
+        resp = client.get(endpoint, headers=headers, params=params)
+        resp.raise_for_status()
+        data = resp.json()
+
+    error_id = data.get("errorId")
+    if data.get("status") == "fail" or data.get("error") or (error_id and str(error_id).lower() != "success"):
+        raise RuntimeError(data.get("msg") or data.get("error") or str(error_id) or "RapidAPI error")
+    return data
+
+
 def get_video_info(url: str) -> Dict[str, Any]:
     api_key = os.environ.get("RAPIDAPI_KEY", "").strip()
     api_host = os.environ.get(
@@ -156,23 +176,18 @@ def get_video_info(url: str) -> Dict[str, Any]:
     if "ytstream" in api_host:
         endpoint = f"https://{api_host}/dl"
         params = {"id": video_id}
+        url_access: Optional[str] = None
     else:
+        url_access = _get_url_access()
         endpoint = f"https://{api_host}/v2/video/details"
         params = {
             "videoId": video_id,
-            "urlAccess": "normal",
+            "urlAccess": url_access,
             "videos": "auto",
             "audios": "auto",
         }
 
-    with httpx.Client(timeout=20.0) as client:
-        resp = client.get(endpoint, headers=headers, params=params)
-        resp.raise_for_status()
-        data = resp.json()
-
-    error_id = data.get("errorId")
-    if data.get("status") == "fail" or data.get("error") or (error_id and str(error_id).lower() != "success"):
-        raise RuntimeError(data.get("msg") or data.get("error") or str(error_id) or "RapidAPI error")
+    data = _fetch_rapidapi_get(endpoint, headers, params)
 
     formats: List[Dict[str, Any]] = []
 
@@ -239,6 +254,17 @@ def get_video_info(url: str) -> Dict[str, Any]:
         # youtube-media-downloader.p.rapidapi.com schema
         audios = (data.get("audios") or {}).get("items") or []
         videos = (data.get("videos") or {}).get("items") or []
+        if not audios and not videos:
+            # 'auto' sometimes returns nothing; ask explicitly once before giving up
+            params = {
+                "videoId": video_id,
+                "urlAccess": url_access,
+                "videos": "true",
+                "audios": "true",
+            }
+            data = _fetch_rapidapi_get(endpoint, headers, params)
+            audios = (data.get("audios") or {}).get("items") or []
+            videos = (data.get("videos") or {}).get("items") or []
 
         # Prefer m4a audio track so FFmpeg can stream-copy straight into MP4
         m4a_audios = [a for a in audios if a.get("url") and a.get("extension") == "m4a"]
