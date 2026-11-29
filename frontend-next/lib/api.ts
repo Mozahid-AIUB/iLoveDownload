@@ -118,6 +118,16 @@ export async function clearHistory(): Promise<void> {
 }
 
 export function getFileUrl(id: number): string {
+  // In production, stream files directly from Hugging Face Spaces to bypass Vercel's proxy size/timeout limits
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname
+    if (host !== 'localhost' && host !== '127.0.0.1') {
+      const directBackend = (
+        process.env.NEXT_PUBLIC_BACKEND_URL || 'https://mozahid343-ilovedownload-api.hf.space'
+      ).replace(/\/$/, '')
+      return `${directBackend}/api/download/file/${id}`
+    }
+  }
   return `${API_BASE}/download/file/${id}`
 }
 
