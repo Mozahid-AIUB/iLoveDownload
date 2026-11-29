@@ -55,6 +55,70 @@ def get_video_info(url: str) -> Dict[str, Any]:
         "x-rapidapi-host": api_host,
     }
 
+    if "social-download-all-in-one" in api_host:
+        endpoint = f"https://{api_host}/v1/social/autolink"
+        with httpx.Client(timeout=25.0) as client:
+            resp = client.post(
+                endpoint,
+                headers={**headers, "Content-Type": "application/json"},
+                json={"url": url},
+            )
+            resp.raise_for_status()
+            data = resp.json()
+
+        if data.get("error"):
+            raise RuntimeError(data.get("message") or data.get("error") or "RapidAPI error")
+
+        formats: List[Dict[str, Any]] = []
+        medias = data.get("medias") or []
+        for m in medias:
+            m_url = m.get("url")
+            if not m_url:
+                continue
+            m_type = (m.get("type") or "").lower()
+            ext = (m.get("extension") or ("mp3" if m_type == "audio" else "mp4")).lower()
+            q = m.get("quality") or ("Audio" if m_type == "audio" else "HD")
+            if m_type == "audio" or ext in ("mp3", "m4a"):
+                formats.append({
+                    "format_id": f"rapidapi_audio:{m_url}" if ext != "mp3" else f"rapidapi:{m_url}",
+                    "format_name": f"🎵 MP3 Audio — {q}",
+                    "ext": "mp3",
+                    "resolution": "Audio Only",
+                    "filesize": None,
+                    "note": "",
+                })
+            else:
+                formats.append({
+                    "format_id": f"rapidapi:{m_url}",
+                    "format_name": f"🎬 {ext.upper()} {q}",
+                    "ext": ext,
+                    "resolution": str(q),
+                    "filesize": None,
+                    "note": "",
+                })
+
+        if not formats and data.get("download_url"):
+            formats.append({
+                "format_id": f"rapidapi:{data['download_url']}",
+                "format_name": "🎬 MP4 Best Available",
+                "ext": "mp4",
+                "resolution": "HD",
+                "filesize": None,
+                "note": "",
+            })
+
+        if not formats:
+            raise RuntimeError("No downloadable formats returned by RapidAPI.")
+
+        dur = data.get("duration")
+        return {
+            "title": data.get("title") or "Video",
+            "thumbnail": data.get("thumbnail") or f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg",
+            "duration": int(dur) if isinstance(dur, (int, float)) else None,
+            "uploader": data.get("author") or None,
+            "formats": formats,
+        }
+
     if "ytstream" in api_host:
         endpoint = f"https://{api_host}/dl"
         params = {"id": video_id}
@@ -77,6 +141,70 @@ def get_video_info(url: str) -> Dict[str, Any]:
         raise RuntimeError(data.get("msg") or data.get("error") or str(error_id) or "RapidAPI error")
 
     formats: List[Dict[str, Any]] = []
+
+    if "social-download-all-in-one" in api_host:
+        endpoint = f"https://{api_host}/v1/social/autolink"
+        with httpx.Client(timeout=25.0) as client:
+            resp = client.post(
+                endpoint,
+                headers={**headers, "Content-Type": "application/json"},
+                json={"url": url},
+            )
+            resp.raise_for_status()
+            data = resp.json()
+
+        if data.get("error"):
+            raise RuntimeError(data.get("message") or data.get("error") or "RapidAPI error")
+
+        formats: List[Dict[str, Any]] = []
+        medias = data.get("medias") or []
+        for m in medias:
+            m_url = m.get("url")
+            if not m_url:
+                continue
+            m_type = (m.get("type") or "").lower()
+            ext = (m.get("extension") or ("mp3" if m_type == "audio" else "mp4")).lower()
+            q = m.get("quality") or ("Audio" if m_type == "audio" else "HD")
+            if m_type == "audio" or ext in ("mp3", "m4a"):
+                formats.append({
+                    "format_id": f"rapidapi_audio:{m_url}" if ext != "mp3" else f"rapidapi:{m_url}",
+                    "format_name": f"🎵 MP3 Audio — {q}",
+                    "ext": "mp3",
+                    "resolution": "Audio Only",
+                    "filesize": None,
+                    "note": "",
+                })
+            else:
+                formats.append({
+                    "format_id": f"rapidapi:{m_url}",
+                    "format_name": f"🎬 {ext.upper()} {q}",
+                    "ext": ext,
+                    "resolution": str(q),
+                    "filesize": None,
+                    "note": "",
+                })
+
+        if not formats and data.get("download_url"):
+            formats.append({
+                "format_id": f"rapidapi:{data['download_url']}",
+                "format_name": "🎬 MP4 Best Available",
+                "ext": "mp4",
+                "resolution": "HD",
+                "filesize": None,
+                "note": "",
+            })
+
+        if not formats:
+            raise RuntimeError("No downloadable formats returned by RapidAPI.")
+
+        dur = data.get("duration")
+        return {
+            "title": data.get("title") or "Video",
+            "thumbnail": data.get("thumbnail") or f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg",
+            "duration": int(dur) if isinstance(dur, (int, float)) else None,
+            "uploader": data.get("author") or None,
+            "formats": formats,
+        }
 
     if "ytstream" in api_host:
         raw_formats = data.get("formats", []) or []
