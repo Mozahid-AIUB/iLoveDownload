@@ -71,31 +71,65 @@ def get_video_info(url: str) -> Dict[str, Any]:
 
         formats: List[Dict[str, Any]] = []
         medias = data.get("medias") or []
-        for m in medias:
-            m_url = m.get("url")
-            if not m_url:
+
+        audios = [m for m in medias if (m.get("type") or "").lower() == "audio" and m.get("url")]
+        orig_audios = [
+            a for a in audios
+            if (a.get("audioTrack") or {}).get("audioIsDefault") is True
+            or ("audioTrack" not in a and "dub" not in (a.get("quality") or "").lower())
+        ] or audios
+        m4a_audios = [a for a in orig_audios if (a.get("extension") or "").lower() == "m4a"]
+        audio_pool = m4a_audios or orig_audios
+        audio_pool.sort(key=lambda a: int(a.get("bitrate") or 0), reverse=True)
+        best_audio = audio_pool[0] if audio_pool else None
+        best_audio_url = best_audio["url"] if best_audio else None
+
+        if best_audio_url:
+            formats.append({
+                "format_id": f"rapidapi_audio:{best_audio_url}",
+                "format_name": "🎵 MP3 Audio — Best Quality",
+                "ext": "mp3",
+                "resolution": "Audio Only",
+                "filesize": None,
+                "note": "Converted via FFmpeg",
+            })
+
+        videos = [m for m in medias if (m.get("type") or "").lower() == "video" and m.get("url")]
+        mp4_videos = [v for v in videos if (v.get("extension") or "").lower() == "mp4"] or videos
+        # Sort highest resolution first; prefer muxed (is_audio) and H.264 (avc1) over av01
+        mp4_videos.sort(
+            key=lambda v: (
+                int(v.get("height") or 0),
+                1 if v.get("is_audio") else 0,
+                0 if "av01" in (v.get("mimeType") or "").lower() else 1,
+            ),
+            reverse=True,
+        )
+
+        seen_q = set()
+        for v in mp4_videos:
+            has_audio = bool(v.get("is_audio"))
+            if not has_audio and not m4a_audios:
                 continue
-            m_type = (m.get("type") or "").lower()
-            ext = (m.get("extension") or ("mp3" if m_type == "audio" else "mp4")).lower()
-            q = m.get("quality") or ("Audio" if m_type == "audio" else "HD")
-            if m_type == "audio" or ext in ("mp3", "m4a"):
-                formats.append({
-                    "format_id": f"rapidapi_audio:{m_url}" if ext != "mp3" else f"rapidapi:{m_url}",
-                    "format_name": f"🎵 MP3 Audio — {q}",
-                    "ext": "mp3",
-                    "resolution": "Audio Only",
-                    "filesize": None,
-                    "note": "",
-                })
-            else:
-                formats.append({
-                    "format_id": f"rapidapi:{m_url}",
-                    "format_name": f"🎬 {ext.upper()} {q}",
-                    "ext": ext,
-                    "resolution": str(q),
-                    "filesize": None,
-                    "note": "",
-                })
+            h = v.get("height")
+            q = f"{h}p" if h else str(v.get("qualityLabel") or v.get("label") or v.get("quality") or "HD")
+            if q in seen_q:
+                continue
+            seen_q.add(q)
+
+            ext = (v.get("extension") or "mp4").lower()
+            fid = f"rapidapi:{v['url']}" if has_audio else f"rapidapi_mux:{v['url']}||{best_audio_url}"
+            cl = v.get("contentLength")
+            size_bytes = int(cl) if cl and str(cl).isdigit() else None
+            size_txt = f"{size_bytes / (1024 * 1024):.1f} MB" if size_bytes else ""
+            formats.append({
+                "format_id": fid,
+                "format_name": f"🎬 {ext.upper()} {q}" + (f" ({size_txt})" if size_txt else ""),
+                "ext": ext,
+                "resolution": q,
+                "filesize": size_bytes,
+                "note": size_txt,
+            })
 
         if not formats and data.get("download_url"):
             formats.append({
