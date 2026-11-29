@@ -1,0 +1,19 @@
+# iLoveDownload
+
+> Free, 100% virus-free online URL-to-video and audio downloader powered by Mozahid Software (https://mozahidulislam.pro.bd/).
+
+## What iLoveDownload Does
+- Converts and downloads public video and audio URLs directly into clean MP4 (up to 4K, 1080p Full HD, 720p, 480p, 360p) and MP3 (192kbps) files.
+- Supports 1000+ platforms including YouTube, YouTube Shorts, Facebook Videos & Reels, TikTok (without watermark), Instagram Reels & Posts, Twitter/X, Vimeo, Reddit, and SoundCloud.
+- 100% virus-free: only clean media streams (.mp4, .mp3) are served; zero executables, zero popups, no login required.
+
+## Main Pages
+- /: All-in-one URL to Video & Audio Downloader
+- /youtube-downloader: YouTube HD MP4 & MP3 Downloader
+- /facebook-downloader: Facebook Videos & Reels Downloader
+- /tiktok-downloader: TikTok No-Watermark Video Downloader
+- /instagram-downloader: Instagram Reels & Video Downloader
+- /mp3-downloader: Free Video to 192kbps MP3 Audio Converter
+
+## Creator
+- Mozahid Software — https://mozahidulislam.pro.bd/

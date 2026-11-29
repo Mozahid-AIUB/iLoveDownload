@@ -25,8 +25,43 @@ export const metadata: Metadata = {
 }
 
 export default function HomePage() {
+  const faqJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: 'Is iLoveDownload safe and virus-free?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Yes. iLoveDownload only delivers clean MP4 video and MP3 audio files with zero executables, zero malware, and zero popups.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Which platforms are supported for URL to video download?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'iLoveDownload supports YouTube, YouTube Shorts, Facebook Videos and Reels, TikTok without watermark, Instagram Reels and Posts, Twitter/X, Vimeo, SoundCloud, Reddit, and 1000+ other sites.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Is iLoveDownload free to use without signup?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Yes, iLoveDownload is 100% free with no account or signup required.',
+        },
+      },
+    ],
+  }
+
   return (
     <main className="max-w-3xl mx-auto px-4 py-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
       {/* Hero */}
       <div className="text-center mb-6">
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#111110] mb-2.5">
