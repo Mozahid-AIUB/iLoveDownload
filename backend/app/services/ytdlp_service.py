@@ -27,13 +27,19 @@ def _normalize_netscape_cookies(raw: str) -> str:
         s = line.strip()
         if not s or s.startswith("#"):
             continue
-        parts = s.split("\t") if "\t" in s else re.split(r"\s+", s, maxsplit=6)
-        if len(parts) == 7 and parts[1] in ("TRUE", "FALSE") and parts[3] in ("TRUE", "FALSE"):
+        parts = s.split("\t") if "\t" in s else re.split(r"\s+", s)
+        if (
+            len(parts) == 7
+            and parts[1] in ("TRUE", "FALSE")
+            and parts[3] in ("TRUE", "FALSE")
+            and parts[4].isdigit()
+        ):
             rows.append("\t".join(parts))
 
-    if not rows:
-        for m in _COOKIE_ROW_RE.finditer(text):
-            rows.append("\t".join(m.groups()))
+    if len(rows) <= 1 and _COOKIE_ROW_RE.search(text):
+        regex_rows = ["\t".join(m.groups()) for m in _COOKIE_ROW_RE.finditer(text)]
+        if len(regex_rows) > len(rows):
+            rows = regex_rows
 
     header = "# Netscape HTTP Cookie File\n# https://curl.haxx.se/rfc/cookie_spec.html\n\n"
     return header + "\n".join(rows) + ("\n" if rows else "")
