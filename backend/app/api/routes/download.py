@@ -18,6 +18,7 @@ from app.schemas.download import (
     VideoInfo,
 )
 from app.services.ytdlp_service import YTDLPService, friendly_error_message
+from app.services import rapidapi_youtube
 from app.utils.helpers import get_platform_name
 
 router = APIRouter(tags=["download"])
@@ -40,6 +41,19 @@ async def get_download_info(request: DownloadInfoRequest):
             formats=[FormatInfo(**f) for f in raw_formats],
         )
     except Exception as exc:
+        if rapidapi_youtube.is_youtube_url(request.url) and rapidapi_youtube.is_configured():
+            try:
+                r_info = rapidapi_youtube.get_video_info(request.url)
+                return VideoInfo(
+                    title=r_info["title"],
+                    thumbnail=r_info["thumbnail"],
+                    duration=r_info["duration"],
+                    uploader=r_info["uploader"],
+                    platform="YouTube",
+                    formats=[FormatInfo(**f) for f in r_info["formats"]],
+                )
+            except Exception as r_exc:
+                raise HTTPException(status_code=400, detail=friendly_error_message(str(r_exc)))
         raise HTTPException(status_code=400, detail=friendly_error_message(str(exc)))
 
 
@@ -80,7 +94,7 @@ async def start_download(request: DownloadStartRequest, db: Session = Depends(ge
         finally:
             session.close()
 
-    start_download_thread(dl.id, request.url, request.format_id, db_callback)
+    start_download_thread(dl.id, request.url, request.format_id, db_callback, title=request.title)
     return dl
 
 

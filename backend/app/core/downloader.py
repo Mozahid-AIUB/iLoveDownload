@@ -40,6 +40,7 @@ def start_download_thread(
     url: str,
     format_id: str,
     db_callback: Callable,
+    title: Optional[str] = None,
 ):
     """Launch download in a daemon thread so FastAPI stays non-blocking."""
 
@@ -53,6 +54,7 @@ def start_download_thread(
                 output_dir=settings.DOWNLOAD_DIR,
                 download_id=download_id,
                 progress_callback=_update_progress,
+                title=title,
             )
 
             _progress[download_id] = {

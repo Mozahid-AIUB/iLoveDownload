@@ -138,8 +138,23 @@ class YTDLPService:
         output_dir: str,
         download_id: int,
         progress_callback: Optional[Callable] = None,
+        title: Optional[str] = None,
     ) -> str:
         """Download and return the final file path."""
+
+        if format_id.startswith("rapidapi:") or format_id.startswith("rapidapi_audio:"):
+            from app.services import rapidapi_youtube
+            resolved_title = title
+            if not resolved_title:
+                info = rapidapi_youtube.get_video_info(url)
+                resolved_title = info.get("title", "YouTube Video")
+            return rapidapi_youtube.download_stream(
+                format_id=format_id,
+                title=resolved_title,
+                output_dir=output_dir,
+                download_id=download_id,
+                progress_callback=progress_callback,
+            )
 
         os.makedirs(output_dir, exist_ok=True)
 

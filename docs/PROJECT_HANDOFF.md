@@ -89,7 +89,9 @@ Replaced the initial Vanilla HTML/CSS/JS `frontend/` folder with a production **
 | Key | Purpose |
 |---|---|
 | `DATABASE_URL` | Neon PostgreSQL connection string (`postgresql://...`) for permanent stats & history |
-| `YOUTUBE_COOKIES` | *(Optional)* Netscape-format `cookies.txt` content if YouTube bot-check blocks cloud IP |
+| `RAPIDAPI_KEY` | RapidAPI key for automatic YouTube fallback when `yt-dlp` hits cloud IP limits |
+| `RAPIDAPI_HOST` | *(Optional)* `youtube-media-downloader.p.rapidapi.com` (default) or `ytstream-download-youtube-videos.p.rapidapi.com` |
+| `YOUTUBE_COOKIES` | *(Optional)* Netscape-format `cookies.txt` content if using cookies instead of RapidAPI |
 
 ### DNS Configuration (`ilovedownload.asf.run`)
 | Type | Name | Content | TTL |
@@ -138,3 +140,4 @@ git push -f https://huggingface.co/spaces/Mozahid343/ilovedownload-api hf-backen
 
 *Last Updated: 2026-11-29*
 *Maintainer: Mozahid Software (https://mozahidulislam.pro.bd/)*
+
