@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import Optional, List
 from datetime import datetime
 
@@ -15,6 +15,13 @@ class FormatInfo(BaseModel):
     filesize: Optional[int] = None
     note: Optional[str] = None
 
+    @field_validator("filesize", mode="before")
+    @classmethod
+    def coerce_filesize(cls, v):
+        if v is None or v == "":
+            return None
+        return int(round(float(v)))
+
 
 class VideoInfo(BaseModel):
     title: str
@@ -23,6 +30,13 @@ class VideoInfo(BaseModel):
     uploader: Optional[str] = None
     platform: Optional[str] = None
     formats: List[FormatInfo]
+
+    @field_validator("duration", mode="before")
+    @classmethod
+    def coerce_duration(cls, v):
+        if v is None or v == "":
+            return None
+        return int(round(float(v)))
 
 
 class DownloadStartRequest(BaseModel):
