@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import download, history, settings
+from app.api.routes import download, history, settings, stats
 from app.core.config import settings as app_settings
 from app.core.database import engine
 from app.models.download import Base
@@ -37,6 +37,7 @@ app.add_middleware(
 app.include_router(download.router, prefix="/api/download")
 app.include_router(history.router, prefix="/api/history")
 app.include_router(settings.router, prefix="/api/settings")
+app.include_router(stats.router, prefix="/api/stats")
 
 # Serve frontend (must be last — catches all unmatched routes)
 frontend_path = Path(__file__).parent.parent.parent / "frontend"

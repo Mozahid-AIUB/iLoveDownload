@@ -11,6 +11,7 @@ services:
     environment:
       - DATABASE_URL=sqlite:///./iloveDL.db
       - DOWNLOAD_DIR=/app/downloads
+      - PORT=8000
       - DEBUG=false
     restart: unless-stopped
 

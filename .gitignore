@@ -9,7 +9,10 @@ backend/downloads/
 *.log
 .DS_Store
 node_modules/
+.next/
+frontend-next/.next/
 dist/
 *.egg-info/
 .pytest_cache/
+*.mp4
 

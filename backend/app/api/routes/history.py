@@ -9,7 +9,8 @@ from app.schemas.download import DownloadResponse
 router = APIRouter(tags=["history"])
 
 
-@router.get("/", response_model=List[DownloadResponse])
+@router.get("", response_model=List[DownloadResponse])
+@router.get("/", response_model=List[DownloadResponse], include_in_schema=False)
 def get_history(db: Session = Depends(get_db)):
     return (
         db.query(Download)
@@ -29,7 +30,8 @@ def delete_history(download_id: int, db: Session = Depends(get_db)):
     return {"message": "Deleted"}
 
 
-@router.delete("/")
+@router.delete("")
+@router.delete("/", include_in_schema=False)
 def clear_history(db: Session = Depends(get_db)):
     db.query(Download).delete()
     db.commit()
