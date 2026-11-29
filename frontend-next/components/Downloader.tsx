@@ -205,9 +205,24 @@ export default function Downloader({ defaultUrl = '', platform, defaultFormat }:
 
       {/* Error */}
       {error && (
-        <div className="rounded-xl bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm flex items-center gap-2.5">
-          <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
-          <span>{error}</span>
+        <div className="card-glass rounded-2xl border-l-4 border-l-red-500 bg-red-50/70 px-4 py-3.5 text-sm flex items-start justify-between gap-3 dl-item">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertCircle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
+            <div className="min-w-0">
+              <p className="font-semibold text-red-900 text-xs uppercase tracking-wide mb-0.5">
+                Unable to fetch link
+              </p>
+              <p className="text-red-700 text-sm leading-relaxed">{error}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setError('')}
+            className="p-1 rounded-lg text-red-400 hover:text-red-700 hover:bg-red-100 transition-colors cursor-pointer shrink-0"
+            title="Dismiss"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 

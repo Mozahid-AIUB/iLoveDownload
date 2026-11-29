@@ -17,7 +17,7 @@ from app.schemas.download import (
     ProgressResponse,
     VideoInfo,
 )
-from app.services.ytdlp_service import YTDLPService
+from app.services.ytdlp_service import YTDLPService, friendly_error_message
 from app.utils.helpers import get_platform_name
 
 router = APIRouter(tags=["download"])
@@ -40,7 +40,7 @@ async def get_download_info(request: DownloadInfoRequest):
             formats=[FormatInfo(**f) for f in raw_formats],
         )
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Could not fetch info: {exc}")
+        raise HTTPException(status_code=400, detail=friendly_error_message(str(exc)))
 
 
 # ------------------------------------------------------------------ #
@@ -72,7 +72,7 @@ async def start_download(request: DownloadStartRequest, db: Session = Depends(ge
                     record.file_path = file_path
                     record.file_size = os.path.getsize(file_path) if os.path.exists(file_path) else None
                 if error:
-                    record.error_message = error
+                    record.error_message = friendly_error_message(error)
                 if status == "done":
                     record.progress = 100.0
                     record.completed_at = datetime.now()

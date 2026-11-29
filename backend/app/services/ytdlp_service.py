@@ -4,11 +4,42 @@ Supports YouTube, Facebook, TikTok, Instagram, Twitter/X, and 1000+ sites.
 """
 
 import os
+import tempfile
 from typing import Optional, Callable, List, Dict, Any
 
 import yt_dlp
 
-from app.core.config import settings
+
+def _get_cookiefile() -> Optional[str]:
+    """Write YOUTUBE_COOKIES secret (Netscape format) to temp file if configured."""
+    cookies_data = os.environ.get("YOUTUBE_COOKIES", "").strip()
+    if not cookies_data:
+        return None
+    cookie_path = os.path.join(tempfile.gettempdir(), "ilovedl_cookies.txt")
+    with open(cookie_path, "w", encoding="utf-8") as f:
+        f.write(cookies_data)
+    return cookie_path
+
+
+def friendly_error_message(raw_error: str) -> str:
+    """Convert raw yt-dlp CLI errors into clean user-facing messages."""
+    err = (raw_error or "").lower()
+    if "sign in to confirm you're not a bot" in err or "confirm you’re not a bot" in err:
+        return (
+            "YouTube temporarily blocked this cloud server request. "
+            "Please try Facebook, TikTok, Instagram, or try again later."
+        )
+    if "private video" in err or "login" in err or "registered users" in err:
+        return "This video is private or requires login. Only public videos can be downloaded."
+    if "video unavailable" in err or "this video is not available" in err:
+        return "This video is unavailable or has been removed."
+    if "unsupported url" in err or "is not a valid url" in err:
+        return "Unsupported or invalid URL. Please paste a valid public video link."
+    if "copyright" in err:
+        return "This video cannot be accessed due to platform restrictions."
+    # Strip yt-dlp wiki links & CLI flags if another error occurs
+    cleaned = raw_error.split("See https://")[0].replace("ERROR:", "").strip()
+    return cleaned[:180] if cleaned else "Could not process this URL. Please verify the link and try again."
 
 
 class YTDLPService:
@@ -19,11 +50,15 @@ class YTDLPService:
 
     @staticmethod
     def get_video_info(url: str) -> Dict[str, Any]:
-        ydl_opts = {
+        ydl_opts: Dict[str, Any] = {
             "quiet": True,
             "no_warnings": True,
             "extract_flat": False,
         }
+        cookiefile = _get_cookiefile()
+        if cookiefile:
+            ydl_opts["cookiefile"] = cookiefile
+
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             return ydl.extract_info(url, download=False)
 
@@ -63,7 +98,6 @@ class YTDLPService:
         ]
 
         for height, label in quality_ladder:
-            # Only add if height is reachable (or we have no height data)
             reachable = not available_heights or any(
                 h >= height for h in available_heights
             )
@@ -127,11 +161,10 @@ class YTDLPService:
                 progress_callback(download_id, 99.9, "0 B/s", "0s", "processing")
 
         is_audio = format_id == "bestaudio"
-
         outtmpl = os.path.join(output_dir, f"{download_id}_%(title).80s.%(ext)s")
 
         if is_audio:
-            ydl_opts = {
+            ydl_opts: Dict[str, Any] = {
                 "format": "bestaudio/best",
                 "postprocessors": [
                     {
@@ -153,6 +186,10 @@ class YTDLPService:
                 "quiet": True,
             }
 
+        cookiefile = _get_cookiefile()
+        if cookiefile:
+            ydl_opts["cookiefile"] = cookiefile
+
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)
             filename = ydl.prepare_filename(info)
@@ -161,4 +198,3 @@ class YTDLPService:
                 filename = base + ".mp3"
 
         return filename
-
