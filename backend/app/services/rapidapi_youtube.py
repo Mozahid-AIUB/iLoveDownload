@@ -60,15 +60,21 @@ def get_video_info(url: str) -> Dict[str, Any]:
         params = {"id": video_id}
     else:
         endpoint = f"https://{api_host}/v2/video/details"
-        params = {"videoId": video_id}
+        params = {
+            "videoId": video_id,
+            "urlAccess": "normal",
+            "videos": "auto",
+            "audios": "auto",
+        }
 
     with httpx.Client(timeout=20.0) as client:
         resp = client.get(endpoint, headers=headers, params=params)
         resp.raise_for_status()
         data = resp.json()
 
-    if data.get("status") == "fail" or data.get("error"):
-        raise RuntimeError(data.get("msg") or data.get("error") or "RapidAPI error")
+    error_id = data.get("errorId")
+    if data.get("status") == "fail" or data.get("error") or (error_id and str(error_id).lower() != "success"):
+        raise RuntimeError(data.get("msg") or data.get("error") or str(error_id) or "RapidAPI error")
 
     formats: List[Dict[str, Any]] = []
 
@@ -76,14 +82,15 @@ def get_video_info(url: str) -> Dict[str, Any]:
         raw_formats = data.get("formats", []) or []
         raw_adaptive = data.get("adaptiveFormats", []) or []
 
-        # Pick best audio for MP3 extraction
         audio_items = [
             f for f in raw_adaptive
             if "audio" in (f.get("mimeType") or "").lower() and f.get("url")
         ]
-        if audio_items:
+        best_audio_url = audio_items[0]["url"] if audio_items else None
+
+        if best_audio_url:
             formats.append({
-                "format_id": f"rapidapi_audio:{audio_items[0]['url']}",
+                "format_id": f"rapidapi_audio:{best_audio_url}",
                 "format_name": "🎵 MP3 Audio — Best Quality",
                 "ext": "mp3",
                 "resolution": "Audio Only",
@@ -91,18 +98,37 @@ def get_video_info(url: str) -> Dict[str, Any]:
                 "note": "Converted via FFmpeg",
             })
 
-        # Muxed MP4 formats (have both video + audio)
+        seen_q = set()
         for f in raw_formats:
             if f.get("url"):
-                q = f.get("qualityLabel") or f.get("quality") or "HD"
+                q = str(f.get("qualityLabel") or f.get("quality") or "HD")
+                if q in seen_q:
+                    continue
+                seen_q.add(q)
                 formats.append({
                     "format_id": f"rapidapi:{f['url']}",
                     "format_name": f"🎬 MP4 {q}",
                     "ext": "mp4",
-                    "resolution": str(q),
+                    "resolution": q,
                     "filesize": None,
                     "note": "",
                 })
+
+        if best_audio_url:
+            for f in raw_adaptive:
+                mime = (f.get("mimeType") or "").lower()
+                if "video/mp4" in mime and f.get("url"):
+                    q = str(f.get("qualityLabel") or f.get("quality") or "")
+                    if q and q not in seen_q:
+                        seen_q.add(q)
+                        formats.append({
+                            "format_id": f"rapidapi_mux:{f['url']}||{best_audio_url}",
+                            "format_name": f"🎬 MP4 {q}",
+                            "ext": "mp4",
+                            "resolution": q,
+                            "filesize": None,
+                            "note": "FFmpeg HD merge",
+                        })
 
         thumb_list = data.get("thumbnail")
         thumbnail = (
@@ -116,9 +142,14 @@ def get_video_info(url: str) -> Dict[str, Any]:
         audios = (data.get("audios") or {}).get("items") or []
         videos = (data.get("videos") or {}).get("items") or []
 
-        if audios and audios[0].get("url"):
+        # Prefer m4a audio track so FFmpeg can stream-copy straight into MP4
+        m4a_audios = [a for a in audios if a.get("url") and a.get("extension") == "m4a"]
+        best_audio = (m4a_audios[0] if m4a_audios else (audios[0] if audios else None))
+        best_audio_url = best_audio.get("url") if best_audio else None
+
+        if best_audio_url:
             formats.append({
-                "format_id": f"rapidapi_audio:{audios[0]['url']}",
+                "format_id": f"rapidapi_audio:{best_audio_url}",
                 "format_name": "🎵 MP3 Audio — Best Quality",
                 "ext": "mp3",
                 "resolution": "Audio Only",
@@ -126,18 +157,31 @@ def get_video_info(url: str) -> Dict[str, Any]:
                 "note": "Converted via FFmpeg",
             })
 
-        # Prefer muxed MP4 items (hasAudio=True or extension=mp4)
-        for v in videos:
-            if v.get("url") and (v.get("extension") == "mp4" or v.get("hasAudio", True)):
-                q = v.get("quality") or "HD"
-                formats.append({
-                    "format_id": f"rapidapi:{v['url']}",
-                    "format_name": f"🎬 MP4 {q}",
-                    "ext": "mp4",
-                    "resolution": str(q),
-                    "filesize": None,
-                    "note": v.get("sizeText") or "",
-                })
+        # Deduplicate by quality, preferring mp4 extension
+        mp4_videos = [v for v in videos if v.get("url") and v.get("extension") == "mp4"]
+        seen_q = set()
+        for v in mp4_videos:
+            q = str(v.get("quality") or "HD")
+            if q in seen_q:
+                continue
+            seen_q.add(q)
+            if v.get("hasAudio"):
+                fid = f"rapidapi:{v['url']}"
+            elif best_audio_url:
+                fid = f"rapidapi_mux:{v['url']}||{best_audio_url}"
+            else:
+                fid = f"rapidapi:{v['url']}"
+
+            size_txt = v.get("sizeText") or ""
+            label = f"🎬 MP4 {q}" + (f" ({size_txt})" if size_txt else "")
+            formats.append({
+                "format_id": fid,
+                "format_name": label,
+                "ext": "mp4",
+                "resolution": q,
+                "filesize": v.get("size"),
+                "note": size_txt,
+            })
 
         thumbs = data.get("thumbnails") or []
         thumbnail = (
@@ -166,6 +210,28 @@ def _safe_filename(title: str, ext: str, download_id: int) -> str:
     return f"{download_id}_{clean}.{ext}"
 
 
+def _download_to_file(
+    client: httpx.Client,
+    url: str,
+    dest_path: str,
+    download_id: int,
+    progress_callback: Optional[Callable],
+    pct_start: float = 0.0,
+    pct_span: float = 95.0,
+) -> None:
+    with client.stream("GET", url) as resp:
+        resp.raise_for_status()
+        total = int(resp.headers.get("content-length") or 0)
+        downloaded = 0
+        with open(dest_path, "wb") as f:
+            for chunk in resp.iter_bytes(chunk_size=65536):
+                f.write(chunk)
+                downloaded += len(chunk)
+                if progress_callback and total > 0:
+                    pct = min(pct_start + (downloaded / total) * pct_span, 99.0)
+                    progress_callback(download_id, pct, "Fast", "—", "downloading")
+
+
 def download_stream(
     format_id: str,
     title: str,
@@ -174,37 +240,50 @@ def download_stream(
     progress_callback: Optional[Callable] = None,
 ) -> str:
     os.makedirs(output_dir, exist_ok=True)
-    is_audio = format_id.startswith("rapidapi_audio:")
-    direct_url = format_id.split(":", 1)[1]
-
-    raw_ext = "m4a" if is_audio else "mp4"
-    raw_path = os.path.join(output_dir, _safe_filename(title, raw_ext, download_id))
 
     with httpx.Client(timeout=None, follow_redirects=True) as client:
-        with client.stream("GET", direct_url) as resp:
-            resp.raise_for_status()
-            total = int(resp.headers.get("content-length") or 0)
-            downloaded = 0
-            with open(raw_path, "wb") as f:
-                for chunk in resp.iter_bytes(chunk_size=65536):
-                    f.write(chunk)
-                    downloaded += len(chunk)
-                    if progress_callback and total > 0:
-                        pct = min((downloaded / total) * 100, 99.0)
-                        progress_callback(download_id, pct, "Fast", "—", "downloading")
+        if format_id.startswith("rapidapi_mux:"):
+            payload = format_id.split(":", 1)[1]
+            video_url, audio_url = payload.split("||", 1)
+            vid_tmp = os.path.join(output_dir, _safe_filename(title, "vtmp.mp4", download_id))
+            aud_tmp = os.path.join(output_dir, _safe_filename(title, "atmp.m4a", download_id))
+            out_path = os.path.join(output_dir, _safe_filename(title, "mp4", download_id))
 
-    if is_audio:
-        if progress_callback:
-            progress_callback(download_id, 99.5, "0 B/s", "0s", "processing")
-        mp3_path = os.path.splitext(raw_path)[0] + ".mp3"
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", raw_path, "-vn", "-ab", "192k", mp3_path],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        if os.path.exists(raw_path):
-            os.remove(raw_path)
-        return mp3_path
+            _download_to_file(client, video_url, vid_tmp, download_id, progress_callback, 0.0, 80.0)
+            _download_to_file(client, audio_url, aud_tmp, download_id, progress_callback, 80.0, 15.0)
 
-    return raw_path
+            if progress_callback:
+                progress_callback(download_id, 98.0, "0 B/s", "0s", "processing")
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", vid_tmp, "-i", aud_tmp, "-c", "copy", out_path],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            for p in (vid_tmp, aud_tmp):
+                if os.path.exists(p):
+                    os.remove(p)
+            return out_path
+
+        is_audio = format_id.startswith("rapidapi_audio:")
+        direct_url = format_id.split(":", 1)[1]
+        raw_ext = "m4a" if is_audio else "mp4"
+        raw_path = os.path.join(output_dir, _safe_filename(title, raw_ext, download_id))
+
+        _download_to_file(client, direct_url, raw_path, download_id, progress_callback, 0.0, 95.0)
+
+        if is_audio:
+            if progress_callback:
+                progress_callback(download_id, 98.0, "0 B/s", "0s", "processing")
+            mp3_path = os.path.splitext(raw_path)[0] + ".mp3"
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", raw_path, "-vn", "-ab", "192k", mp3_path],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            if os.path.exists(raw_path):
+                os.remove(raw_path)
+            return mp3_path
+
+        return raw_path

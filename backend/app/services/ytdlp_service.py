@@ -142,7 +142,7 @@ class YTDLPService:
     ) -> str:
         """Download and return the final file path."""
 
-        if format_id.startswith("rapidapi:") or format_id.startswith("rapidapi_audio:"):
+        if format_id.startswith("rapidapi:") or format_id.startswith("rapidapi_audio:") or format_id.startswith("rapidapi_mux:"):
             from app.services import rapidapi_youtube
             resolved_title = title
             if not resolved_title:
