@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Users, ArrowDownToLine, Activity } from 'lucide-react'
-import { pingStats, SiteStats } from '@/lib/api'
+import { getStats, pingStats, SiteStats } from '@/lib/api'
 
 function getOrCreateClientId(): string {
   const key = 'ilovedl_client_id'
@@ -16,10 +16,29 @@ function getOrCreateClientId(): string {
   return id
 }
 
+function isBotOrPreview(): boolean {
+  if (typeof window === 'undefined') return true
+  if (navigator.webdriver) return true
+  const ua = navigator.userAgent || ''
+  if (/bot|crawl|spider|headless|lighthouse|vercel|slurp|yandex|baidu|pingdom|uptimerobot/i.test(ua)) {
+    return true
+  }
+  // Do not count Vercel preview/branch deployments as production visitors
+  if (window.location.hostname.endsWith('.vercel.app')) return true
+  return false
+}
+
 export default function LiveStats() {
   const [stats, setStats] = useState<SiteStats | null>(null)
 
   useEffect(() => {
+    const skipPing = isBotOrPreview()
+
+    if (skipPing) {
+      getStats().then(setStats).catch(() => {})
+      return
+    }
+
     const clientId = getOrCreateClientId()
 
     const beat = async () => {

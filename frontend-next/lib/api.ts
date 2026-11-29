@@ -49,6 +49,12 @@ export interface SiteStats {
   total_downloads: number
 }
 
+export async function getStats(): Promise<SiteStats> {
+  const res = await fetch(`${API_BASE}/stats`)
+  if (!res.ok) return { live_users: 0, total_users: 0, total_downloads: 0 }
+  return res.json()
+}
+
 export async function pingStats(clientId: string): Promise<SiteStats> {
   const res = await fetch(`${API_BASE}/stats/ping`, {
     method: 'POST',

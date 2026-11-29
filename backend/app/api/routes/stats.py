@@ -1,6 +1,7 @@
+import re
 import time
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy import Column, Float, String
 from sqlalchemy.orm import Session
@@ -11,6 +12,10 @@ from app.models.download import Download
 router = APIRouter(tags=["stats"])
 
 ACTIVE_TTL_SECONDS = 45
+BOT_UA_RE = re.compile(
+    r"bot|crawl|spider|headless|lighthouse|vercel|slurp|yandex|baidu|pingdom|uptimerobot|curl|python-requests|httpx",
+    re.IGNORECASE,
+)
 
 
 class Visitor(Base):
@@ -42,10 +47,12 @@ def _query_counts(db: Session, now: float) -> dict:
 
 
 @router.post("/ping")
-def ping_stats(req: PingRequest, db: Session = Depends(get_db)):
+def ping_stats(req: PingRequest, request: Request, db: Session = Depends(get_db)):
     now = time.time()
+    ua = request.headers.get("user-agent", "")
     cid = req.client_id.strip()[:64]
-    if not cid:
+
+    if not cid or BOT_UA_RE.search(ua):
         return _query_counts(db, now)
 
     visitor = db.query(Visitor).filter(Visitor.client_id == cid).first()

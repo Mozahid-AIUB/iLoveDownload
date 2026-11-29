@@ -6,7 +6,7 @@ import { ShieldCheck } from 'lucide-react'
 
 const geist = Geist({ subsets: ['latin'] })
 
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://ilovedownload.com').replace(/\/$/, '')
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://ilovedownload.asf.run').replace(/\/$/, '')
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
